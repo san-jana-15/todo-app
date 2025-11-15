@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vanilla JS To‑Do App</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#60a5fa; --success:#34d399; --danger:#fb7185; --glass: rgba(255,255,255,0.03);
+      --radius:12px; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#081024);color:#e6eef8}
+    .wrap{max-width:880px;margin:40px auto;padding:24px;border-radius:16px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:0 6px 30px rgba(2,6,23,0.6);} 
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:6px 0 0;color:var(--muted);font-size:13px}
+
+    .add-row{display:flex;gap:12px;margin-top:18px}
+    input[type="text"]{flex:1;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit;font-size:15px;outline:none}
+    input[type="text"]:focus{box-shadow:0 0 0 4px rgba(96,165,250,0.08);border-color:rgba(96,165,250,0.28)}
+    button.btn{padding:10px 14px;border-radius:12px;border:0;background:linear-gradient(90deg,var(--accent),#3b82f6);color:#04263a;font-weight:600;cursor:pointer}
+    button.btn:active{transform:translateY(1px)}
+
+    .list{margin-top:22px;display:flex;flex-direction:column;gap:10px}
+    .task{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02)}
+    .task .title{flex:1;font-size:15px}
+    .task.completed .title{text-decoration:line-through;opacity:0.6}
+    .task .meta{display:flex;gap:8px;align-items:center}
+
+    .icon-btn{background:transparent;border:0;padding:8px;border-radius:10px;cursor:pointer}
+    .icon-btn:hover{background:rgba(255,255,255,0.02)}
+
+    .small{font-size:12px;color:var(--muted)}
+    .empty{padding:18px;border-radius:12px;text-align:center;color:var(--muted);background:rgba(255,255,255,0.01);}
+
+    /* responsive */
+    @media (max-width:520px){.wrap{margin:18px;padding:16px}.add-row{flex-direction:column}button.btn{width:100%}}
+
+  </style>
+</head>
+<body>
+  <main class="wrap" role="main">
+    <header>
+      <div>
+        <h1>To‑Do List</h1>
+        <p class="lead">Add tasks, mark complete, remove. Built with vanilla JavaScript.</p>
+      </div>
+      <div class="small">Tasks saved locally</div>
+    </header>
+
+    <section aria-labelledby="add-task">
+      <div class="add-row">
+        <label for="newTask" class="sr-only">New task</label>
+        <input id="newTask" type="text" placeholder="Add a new task and press Enter or click Add" autocomplete="off">
+        <button id="addBtn" class="btn" aria-label="Add task">Add</button>
+      </div>
+    </section>
+
+    <section id="tasks" aria-live="polite">
+      <div class="list" id="list"></div>
+    </section>
+
+    <footer style="margin-top:18px;display:flex;justify-content:space-between;align-items:center">
+      <div class="small" id="counts">0 tasks</div>
+      <div style="display:flex;gap:8px">
+        <button id="clearCompleted" class="icon-btn small">Clear completed</button>
+        <button id="clearAll" class="icon-btn small">Clear all</button>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    // Simple To-Do app: stores tasks in localStorage, supports add, toggle, delete
+    const $ = sel => document.querySelector(sel);
+    const listEl = $('#list');
+    const input = $('#newTask');
+    const addBtn = $('#addBtn');
+    const counts = $('#counts');
+    const clearCompletedBtn = $('#clearCompleted');
+    const clearAllBtn = $('#clearAll');
+
+    let tasks = JSON.parse(localStorage.getItem('todo.tasks') || '[]');
+
+    function save(){ localStorage.setItem('todo.tasks', JSON.stringify(tasks)); }
+
+    function render(){
+      listEl.innerHTML = '';
+      if(tasks.length === 0){
+        const e = document.createElement('div'); e.className='empty'; e.textContent='No tasks yet — add your first task!'; listEl.appendChild(e);
+      }
+
+      tasks.forEach(task => {
+        const item = document.createElement('div');
+        item.className = 'task' + (task.done ? ' completed' : '');
+        item.dataset.id = task.id;
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.checked = !!task.done;
+        cb.className = 'todo-checkbox';
+
+        const title = document.createElement('div'); title.className='title'; title.textContent = task.text;
+
+        const meta = document.createElement('div'); meta.className='meta';
+        const del = document.createElement('button'); del.className='icon-btn'; del.title='Delete task'; del.innerHTML='🗑️';
+        meta.appendChild(del);
+
+        item.appendChild(cb);
+        item.appendChild(title);
+        item.appendChild(meta);
+
+        listEl.appendChild(item);
+      });
+
+      updateCounts();
+    }
+
+    function updateCounts(){
+      const total = tasks.length; const done = tasks.filter(t => t.done).length;
+      counts.textContent = `${total} task${total!==1?'s':''} · ${done} completed`;
+    }
+
+    function addTask(text){
+      const trimmed = text.trim(); if(!trimmed) return;
+      const task = { id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), text: trimmed, done:false };
+      tasks.unshift(task); save(); render();
+    }
+
+    function toggleDone(id){
+      tasks = tasks.map(t => t.id === id ? {...t, done: !t.done} : t);
+      save(); render();
+    }
+
+    function deleteTask(id){ tasks = tasks.filter(t => t.id !== id); save(); render(); }
+
+    // event delegation: fix for checkbox not toggling
+    listEl.addEventListener('click', e => {
+      const item = e.target.closest('.task'); if(!item) return;
+
+      if(e.target.classList.contains('todo-checkbox')){
+        toggleDone(item.dataset.id);
+      }
+
+      if(e.target.closest('button')){
+        deleteTask(item.dataset.id);
+      }
+    });
+
+    addBtn.addEventListener('click', () => { addTask(input.value); input.value=''; input.focus(); });
+    input.addEventListener('keydown', e => { if(e.key === 'Enter'){ addTask(input.value); input.value=''; } });
+
+    clearCompletedBtn.addEventListener('click', () => { tasks = tasks.filter(t => !t.done); save(); render(); });
+    clearAllBtn.addEventListener('click', () => { if(!confirm('Clear all tasks?')) return; tasks = []; save(); render(); });
+
+    // initial render
+    render();
+    render();
+
+    // small accessibility helper: .sr-only style (not in CSS above so add it here programmatically)
+    (function(){
+      const style = document.createElement('style'); style.textContent = '.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}'; document.head.appendChild(style);
+    })();
+
+  </script>
+</body>
+</html>
